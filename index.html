@@ -13,6 +13,7 @@
   .line{display:flex;gap:12px;justify-content:space-between;align-items:flex-start}
   .line>div{flex:1;min-width:0}.line p{margin:0;color:#98a1b2;font-size:13px}
   summary{cursor:pointer;color:#ff4d5e;font-weight:600;margin-top:6px}
+  .done{color:#98a1b2;text-decoration:line-through}
   details .line{border-top:1px solid #2a2f3a;padding:8px 0}
 </style>
 </head>
@@ -25,6 +26,7 @@
 <script>
 // The page itself holds no data. It reads the unlisted note named after the # in the private link.
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
+const open = new Set();   // sections he opened stay open when the page refreshes itself
 const say = t => document.getElementById("when").textContent = t;
 async function load() {
   const id = location.hash.slice(1);
@@ -37,16 +39,27 @@ async function load() {
     say("Last updated " + new Date(data.updated).toLocaleString("en-GB", {day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true}));
     document.getElementById("jobs").replaceChildren(...data.jobs.map(j => {
       const total = j.rows && j.rows.reduce((a, r) => a + (+r[2] || 0), 0);
+      const steps = j.steps || [], done = steps.filter(s => s[1]).length;
+      const fold = (key, title, ...kids) => {
+        const d = el("details", {open: open.has(key)}, el("summary", {textContent: title}), ...kids);
+        d.ontoggle = () => d.open ? open.add(key) : open.delete(key);
+        return d;
+      };
       return el("div", {className: "job"},
         el("div", {className: "line"}, el("div", {}, el("strong", {textContent: j.title}), el("p", {textContent: j.status})),
           el("strong", {textContent: j.rows ? "$" + total : "Price to come"})),
-        j.rows ? el("details", {}, el("summary", {textContent: "Price breakdown"}),
+        fold(j.title + ":todo", steps.length ? `To do (${done} of ${steps.length} done)` : "To do",
+          ...(steps.length ? steps.map(s => el("div", {className: "line"}, el("span", {textContent: (s[1] ? "☑ " : "☐ ") + s[0], className: s[1] ? "done" : ""})))
+            : [el("p", {className: "soft", textContent: "Steps to come."})])),
+        j.rows ? fold(j.title + ":price", "Price breakdown",
           ...j.rows.map(r => el("div", {className: "line"}, el("div", {}, el("strong", {textContent: r[0]}), el("p", {textContent: r[1]})), el("span", {textContent: "$" + r[2]}))),
-          ...(j.notes || []).map(n => el("p", {className: "soft", textContent: n}))) : null);
+          ...(j.notes || []).map(n => el("p", {className: "soft", textContent: n})))
+          : fold(j.title + ":price", "Price breakdown", el("p", {className: "soft", textContent: "Price to come."})));
     }));
   } catch { say("Could not load right now. Try again in a little while."); }
 }
 addEventListener("hashchange", load);
+setInterval(() => document.hidden || load(), 120000);
 load();
 </script>
 </body>
