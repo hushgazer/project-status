@@ -25,34 +25,38 @@
   #note{background:var(--ink);color:var(--gold);border-radius:12px;padding:10px 14px;font-weight:700;margin-bottom:16px}
   #note:empty{display:none}
   h2{font:400 26px var(--display);color:#fff;margin:30px 0 12px;text-shadow:0 3px 0 var(--ink)}
-  .job{background:var(--paper);border:3px solid var(--ink);border-radius:18px;box-shadow:0 7px 0 var(--ink);padding:14px;margin-bottom:18px;position:relative}
-  .job.first{background:var(--gold);padding:18px}
+  .job{background:var(--paper);border:3px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--ink);padding:10px 12px;margin-bottom:12px;position:relative;cursor:pointer}
+  .job.first{background:var(--gold)}
   .job.dragging{opacity:.9;transform:rotate(-1.5deg) scale(1.02);box-shadow:0 16px 24px rgba(0,0,0,.45);z-index:5}
-  .top{display:flex;gap:12px;align-items:flex-start}
-  .rank{font:400 30px/1 var(--display);background:var(--red);color:#fff;border:3px solid var(--ink);border-radius:12px;min-width:48px;height:48px;display:grid;place-items:center;flex:none;cursor:grab;touch-action:none;user-select:none}
+  .top{display:flex;gap:12px;align-items:center}
+  .rank{font:400 24px/1 var(--display);background:var(--red);color:#fff;border:3px solid var(--ink);border-radius:11px;min-width:42px;height:42px;display:grid;place-items:center;flex:none;cursor:grab;touch-action:none;user-select:none}
   .done .rank{background:var(--green);cursor:default}
   .name{flex:1;min-width:0}
-  h3{font:400 21px/1.15 var(--display);margin:0 0 6px}.first h3{font-size:27px}
+  h3{font:400 19px/1.15 var(--display);margin:0 0 4px}
+  .meta{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;font-size:13px;font-weight:700}
   .chip{display:inline-block;font-weight:900;font-size:13px;border-radius:999px;padding:2px 10px;background:#eadfce}
   .chip.now{background:var(--ink);color:var(--gold)} .chip.next{background:var(--red);color:#fff} .chip.ok{background:var(--green);color:#fff}
-  .moves{display:flex;flex-direction:column;gap:6px;flex:none}
-  .moves button{width:40px;height:32px;border:3px solid var(--ink);border-radius:9px;background:#fff;font-weight:900;cursor:pointer;color:var(--ink)}
+  .moves{display:flex;flex-direction:column;gap:4px;flex:none}
+  .moves button{width:36px;height:27px;border:3px solid var(--ink);border-radius:9px;background:#fff;font-weight:900;cursor:pointer;color:var(--ink)}
   .moves button:disabled{opacity:.25;cursor:default}
   .moves button:not(:disabled):active{transform:translateY(2px)}
-  .bar{height:14px;border:3px solid var(--ink);border-radius:999px;background:#fff;overflow:hidden;margin:12px 0 4px}
+  .bar{height:12px;width:90px;border:2px solid var(--ink);border-radius:999px;background:#fff;overflow:hidden}
   .bar i{display:block;height:100%;background:var(--green)}
-  details{border-top:3px dotted rgba(23,18,15,.25);margin-top:10px;padding-top:8px}
-  summary{cursor:pointer;font-weight:900;display:flex;justify-content:space-between;gap:10px;list-style:none}
-  summary::-webkit-details-marker{display:none}
-  summary span::before{content:"▸ "} details[open] summary span::before{content:"▾ "}
-  .tag{font:400 19px var(--display)}
+  dialog{width:min(560px,94vw);max-height:86vh;overflow:auto;background:var(--paper);color:var(--ink);border:4px solid var(--ink);border-radius:20px;box-shadow:0 8px 0 var(--ink);padding:18px}
+  dialog::backdrop{background:rgba(40,0,3,.75)}
+  .dhead{display:flex;gap:12px;justify-content:space-between;align-items:flex-start}
+  .dhead h3{font-size:25px}
+  .close{width:40px;height:40px;flex:none;border:3px solid var(--ink);border-radius:12px;background:#fff;font-weight:900;cursor:pointer;color:var(--ink)}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 8px}
+  .tabs button{font:400 18px var(--display);padding:9px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);cursor:pointer}
+  .tabs button[aria-selected=true]{background:var(--red);color:#fff;box-shadow:0 4px 0 var(--ink)}
+  .total{display:flex;justify-content:space-between;font:400 24px var(--display);border-top:3px solid var(--ink);padding-top:8px;margin-top:4px}
   .line{display:flex;gap:12px;justify-content:space-between;padding:8px 0;border-top:1px solid rgba(23,18,15,.15)}
   .line p,.soft{margin:2px 0 0;color:var(--soft);font-size:14px}
-  .first .soft,.first .line p{color:#4a3a05}
   .tick{display:inline-block;width:22px;height:22px;border:3px solid var(--ink);border-radius:7px;background:#fff;flex:none;text-align:center;line-height:16px;font-weight:900}
   .line.checked .tick{background:var(--green);color:#fff} .line.checked .what{text-decoration:line-through;opacity:.6}
   .what{flex:1}
-  button:focus-visible,summary:focus-visible{outline:3px solid #1d6bff;outline-offset:3px}
+  button:focus-visible,.job:focus-visible{outline:3px solid #1d6bff;outline-offset:3px}
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -63,12 +67,13 @@
   <div id="queue"></div>
   <div id="finished"></div>
 </main>
+<dialog id="pop"></dialog>
 <script>
 // The page itself holds no data. It reads the unlisted note named after the # in the private link.
 // Moving a job sends only the new order of job ids to a private message box that the dashboard reads.
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
-const open = new Set(), id = location.hash.slice(1), KEY = "queue-order-" + id;
-let data = null, dragging = false, timer = 0;
+const pop = document.getElementById("pop"), id = location.hash.slice(1), KEY = "queue-order-" + id;
+let data = null, dragging = false, timer = 0, shown = null, tab = "todo";
 const say = t => document.getElementById("when").textContent = t;
 const note = t => document.getElementById("note").textContent = t;
 const store = (v) => { try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); } catch {} };
@@ -92,32 +97,43 @@ function reorder(order) {
   pending = {order, sent: 0}; store(pending); draw(); note("Saving your order…");
   clearTimeout(timer); timer = setTimeout(send, 2500);   // one message after he stops moving things
 }
-function fold(key, title, right, ...kids) {
-  const d = el("details", {open: open.has(key)}, el("summary", {}, el("span", {textContent: title}), right), ...kids);
-  d.ontoggle = () => d.open ? open.add(key) : open.delete(key);
-  return d;
-}
+const totalOf = j => j.rows.reduce((a, r) => a + (+r[2] || 0), 0);
+const chipOf = j => el("span", {className: "chip " + ({"Working on it": "now", "Up next": "next", "Done": "ok"}[j.status] || ""), textContent: j.status});
 function card(j, n, count) {
   const done = j.status === "Done", steps = j.steps || [], ticked = steps.filter(s => s[1]).length;
-  const total = j.rows && j.rows.reduce((a, r) => a + (+r[2] || 0), 0);
-  const chip = {"Working on it": "now", "Up next": "next", "Done": "ok"}[j.status] || "";
-  const rank = el("div", {className: "rank", textContent: done ? "✓" : n + 1, title: done ? "" : "Drag to move"});
+  const rank = el("div", {className: "rank", textContent: done ? "✓" : n + 1, title: done ? "" : "Drag to move", onclick: e => e.stopPropagation()});
   const move = step => { const ids = openJobs().map(x => x.id); [ids[n], ids[n + step]] = [ids[n + step], ids[n]]; reorder(ids); };
-  const arrow = (step, label, off) => el("button", {textContent: step < 0 ? "▲" : "▼", ariaLabel: label + " " + j.title, disabled: off, onclick: () => move(step)});
-  const node = el("article", {className: "job" + (done ? " done" : n === 0 ? " first" : "")},
-    el("div", {className: "top"}, rank, el("div", {className: "name"}, el("h3", {textContent: j.title}), el("span", {className: "chip " + chip, textContent: j.status})),
-      done || !data.inbox ? null : el("div", {className: "moves"}, arrow(-1, "Move up", n === 0), arrow(1, "Move down", n === count - 1))),
-    steps.length && !done ? el("div", {className: "bar", role: "img", ariaLabel: `${ticked} of ${steps.length} steps done`}, el("i", {style: `width:${100 * ticked / steps.length}%`})) : null,
-    fold(j.id + ":todo", "To do", el("span", {className: "soft", textContent: steps.length ? `${ticked} of ${steps.length} done` : "Steps to come"}),
-      ...(steps.length ? steps.map(s => el("div", {className: "line" + (s[1] ? " checked" : "")}, el("span", {className: "tick", textContent: s[1] ? "✓" : ""}), el("span", {className: "what", textContent: s[0]})))
-        : [el("p", {className: "soft", textContent: "Steps to come."})])),
-    fold(j.id + ":price", "Price", el("span", {className: j.rows ? "tag" : "soft", textContent: j.rows ? "$" + total : "Price to come"}),
-      ...(j.rows ? [...j.rows.map(r => el("div", {className: "line"}, el("div", {className: "what"}, el("strong", {textContent: r[0]}), el("p", {textContent: r[1]})), el("strong", {textContent: "$" + r[2]}))),
-        ...(j.notes || []).map(t => el("p", {className: "soft", textContent: t}))] : [el("p", {className: "soft", textContent: "Price to come."})])));
+  const arrow = (step, label, off) => el("button", {textContent: step < 0 ? "▲" : "▼", ariaLabel: label + " " + j.title, disabled: off, onclick: e => { e.stopPropagation(); move(step); }});
+  const node = el("article", {className: "job" + (done ? " done" : n === 0 ? " first" : ""), tabIndex: 0},
+    el("div", {className: "top"}, rank, el("div", {className: "name"}, el("h3", {textContent: j.title}),
+        el("div", {className: "meta"}, chipOf(j),
+          steps.length && !done ? el("div", {className: "bar", role: "img", ariaLabel: `${ticked} of ${steps.length} steps done`}, el("i", {style: `display:block;width:${100 * ticked / steps.length}%`})) : null,
+          el("span", {textContent: j.rows ? "$" + totalOf(j) : "Price to come"}))),
+      done || !data.inbox ? null : el("div", {className: "moves"}, arrow(-1, "Move up", n === 0), arrow(1, "Move down", n === count - 1))));
   node.dataset.id = j.id;
+  node.onclick = () => { shown = j.id; tab = "todo"; details(); pop.showModal(); };
+  node.onkeydown = e => { if (e.key === "Enter" && e.target === node) node.onclick(); };
   if (!done && data.inbox) drag(rank, node);
   return node;
 }
+function details() {
+  const j = data.jobs.find(x => x.id === shown);
+  if (!j) return pop.close();
+  const steps = j.steps || [];
+  const pick = (key, label) => { const b = el("button", {textContent: label, role: "tab", onclick: () => { tab = key; details(); }}); b.setAttribute("aria-selected", tab === key); return b; };
+  const body = tab === "todo"
+    ? (steps.length ? steps.map(s => el("div", {className: "line" + (s[1] ? " checked" : "")}, el("span", {className: "tick", textContent: s[1] ? "✓" : ""}), el("span", {className: "what", textContent: s[0]})))
+      : [el("p", {className: "soft", textContent: "Steps to come."})])
+    : j.rows ? [...j.rows.map(r => el("div", {className: "line"}, el("div", {className: "what"}, el("strong", {textContent: r[0]}), el("p", {textContent: r[1]})), el("strong", {textContent: "$" + r[2]}))),
+        el("div", {className: "total"}, el("span", {textContent: "Total"}), el("span", {textContent: "$" + totalOf(j)})),
+        ...(j.notes || []).map(x => el("p", {className: "soft", textContent: x}))]
+      : [el("p", {className: "soft", textContent: "Price to come."})];
+  pop.replaceChildren(el("div", {className: "dhead"}, el("div", {}, el("h3", {textContent: j.title}), chipOf(j)),
+      el("button", {className: "close", textContent: "✕", ariaLabel: "Close", onclick: () => pop.close()})),
+    el("div", {className: "tabs", role: "tablist"}, pick("todo", "To do"), pick("price", "Price breakdown")), ...body);
+}
+pop.onclick = e => { if (e.target === pop) { const r = pop.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) pop.close(); } };
+pop.onclose = () => { shown = null; };
 function drag(handle, node) {
   handle.onpointerdown = e => {
     e.preventDefault(); dragging = true; node.classList.add("dragging"); handle.setPointerCapture(e.pointerId);
@@ -129,6 +145,7 @@ function drag(handle, node) {
       if (m.clientY < 60) scrollBy(0, -12); else if (m.clientY > innerHeight - 60) scrollBy(0, 12);
     };
     handle.onpointerup = handle.onpointercancel = () => {
+      node.classList.remove("dragging");
       handle.onpointermove = null; dragging = false;
       reorder([...queue.querySelectorAll(".job")].map(x => x.dataset.id));
     };
@@ -156,6 +173,7 @@ async function load() {
       else note("Your new order is waiting to arrive.");
     }
     draw();
+    if (shown) details();
   } catch { say("Could not load right now. Try again in a little while."); }
 }
 addEventListener("hashchange", () => location.reload());
