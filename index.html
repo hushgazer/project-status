@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Your projects</title>
+<style>
+  body{margin:0;background:#0f1115;color:#e9ecf1;font:15px/1.5 "Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
+  main{max-width:640px;margin:0 auto;padding:20px 16px}
+  h1{font-size:22px;margin:0 0 2px}.soft{color:#98a1b2;font-size:13px}
+  .job{background:#181b22;border:1px solid #2a2f3a;border-radius:12px;padding:12px 14px;margin-top:10px}
+  .line{display:flex;gap:12px;justify-content:space-between;align-items:flex-start}
+  .line>div{flex:1;min-width:0}.line p{margin:0;color:#98a1b2;font-size:13px}
+  summary{cursor:pointer;color:#ff4d5e;font-weight:600;margin-top:6px}
+  details .line{border-top:1px solid #2a2f3a;padding:8px 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Your projects</h1>
+  <div class="soft" id="when">Loading…</div>
+  <div id="jobs"></div>
+</main>
+<script>
+// The page itself holds no data. It reads the unlisted note named after the # in the private link.
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
+const say = t => document.getElementById("when").textContent = t;
+async function load() {
+  const id = location.hash.slice(1);
+  if (!/^[0-9a-f]{20,40}$/.test(id)) return say("This link is incomplete. Ask for the full link.");
+  try {
+    const r = await fetch("https://api.github.com/gists/" + id, {cache: "no-store"});
+    if (!r.ok) throw 0;
+    const data = JSON.parse((await r.json()).files["projects.json"].content);
+    if (!data.updated) return say("Nothing published yet.");
+    say("Last updated " + new Date(data.updated).toLocaleString("en-GB", {day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true}));
+    document.getElementById("jobs").replaceChildren(...data.jobs.map(j => {
+      const total = j.rows && j.rows.reduce((a, r) => a + (+r[2] || 0), 0);
+      return el("div", {className: "job"},
+        el("div", {className: "line"}, el("div", {}, el("strong", {textContent: j.title}), el("p", {textContent: j.status})),
+          el("strong", {textContent: j.rows ? "$" + total : "Price to come"})),
+        j.rows ? el("details", {}, el("summary", {textContent: "Price breakdown"}),
+          ...j.rows.map(r => el("div", {className: "line"}, el("div", {}, el("strong", {textContent: r[0]}), el("p", {textContent: r[1]})), el("span", {textContent: "$" + r[2]}))),
+          ...(j.notes || []).map(n => el("p", {className: "soft", textContent: n}))) : null);
+    }));
+  } catch { say("Could not load right now. Try again in a little while."); }
+}
+addEventListener("hashchange", load);
+load();
+</script>
+</body>
+</html>
