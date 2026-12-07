@@ -186,7 +186,13 @@ async function load() {
     }
     draw();
     if (shown) details();
-  } catch { say("Could not load right now. Try again in a little while."); }
+  } catch {
+    // both addresses failed: ask GitHub's own status page whether it is their fault
+    let theirs = false;
+    try { theirs = (await (await fetch("https://www.githubstatus.com/api/v2/status.json", {cache: "no-store"})).json()).status.indicator !== "none"; } catch {}
+    say(theirs ? "GitHub, which holds this list, is having problems right now. Nothing is lost: check back later."
+               : "Could not load the list. GitHub or your internet may be down: try again in a little while.");
+  }
 }
 addEventListener("hashchange", () => location.reload());
 setInterval(() => document.hidden || load(), 180000);
