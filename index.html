@@ -176,6 +176,7 @@ async function load() {
     const got = await fetchData();
     if (data && got.updated < data.updated) return;   // the second address can be older than what is on screen
     data = got;
+    listen();
     if (!data.updated) return say("Nothing published yet.");
     if (data.logo) { const img = document.getElementById("logo"); img.src = data.logo; img.hidden = false; const ic = document.getElementById("icon"); ic.removeAttribute("type"); ic.href = data.logo; }
     say("Updated " + new Date(data.updated).toLocaleString("en-GB", {day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true}) + (data.inbox ? ". Drag a number or use the arrows to change the order." : ""));
@@ -195,6 +196,16 @@ async function load() {
   }
 }
 addEventListener("hashchange", () => location.reload());
+// the dashboard rings when something changed, so the page looks right then; the 3-minute look is only the backup
+let bell = "", ear = null;
+function listen() {
+  if (!data || !data.bell || data.bell === bell) return;
+  bell = data.bell;
+  if (ear) ear.close();
+  ear = new EventSource("https://ntfy.sh/" + encodeURIComponent(bell) + "/sse");
+  ear.onmessage = () => load();
+}
+addEventListener("visibilitychange", () => document.hidden || load());
 setInterval(() => document.hidden || load(), 180000);
 load();
 </script>
