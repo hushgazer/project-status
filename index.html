@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#c40b12">
 <title>Your mod queue</title>
+<link id="icon" rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffc928'/%3E%3Ctext x='16' y='22' font-family='Arial' font-weight='900' font-size='16' text-anchor='middle'%3EKK%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -165,7 +166,7 @@ async function load() {
     if (!r.ok) throw 0;
     data = JSON.parse((await r.json()).files["projects.json"].content);
     if (!data.updated) return say("Nothing published yet.");
-    if (data.logo) { const img = document.getElementById("logo"); img.src = data.logo; img.hidden = false; }
+    if (data.logo) { const img = document.getElementById("logo"); img.src = data.logo; img.hidden = false; const ic = document.getElementById("icon"); ic.removeAttribute("type"); ic.href = data.logo; }
     say("Updated " + new Date(data.updated).toLocaleString("en-GB", {day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true}) + (data.inbox ? ". Drag a number or use the arrows to change the order." : ""));
     if (pending) {
       if (pending.id && (data.seen || []).includes(pending.id)) { pending = null; store(null); note(""); }   // it arrived
