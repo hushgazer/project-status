@@ -90,12 +90,12 @@ async function send() {
   try {
     const r = await fetch("https://ntfy.sh/" + data.inbox, {method: "POST", body: JSON.stringify({order: pending.order})});
     if (!r.ok) throw 0;
-    pending.sent = Date.now(); store(pending); note("New order sent. It shows up on the other side in about a minute.");
+    pending.id = (await r.json()).id; pending.sent = Date.now(); store(pending); note("New order sent. It shows up on the other side in about a minute.");
   } catch { note("Could not send your new order. It will try again."); }
 }
 function reorder(order) {
   pending = {order, sent: 0}; store(pending); draw(); note("Saving your order…");
-  clearTimeout(timer); timer = setTimeout(send, 2500);   // one message after he stops moving things
+  clearTimeout(timer); timer = setTimeout(() => { timer = 0; send(); }, 2500);   // one message after he stops moving things
 }
 const totalOf = j => j.rows.reduce((a, r) => a + (+r[2] || 0), 0);
 const chipOf = j => el("span", {className: "chip " + ({"Working on it": "now", "Up next": "next", "Done": "ok"}[j.status] || ""), textContent: j.status});
@@ -108,6 +108,7 @@ function card(j, n, count) {
     el("div", {className: "top"}, rank, el("div", {className: "name"}, el("h3", {textContent: j.title}),
         el("div", {className: "meta"}, chipOf(j),
           steps.length && !done ? el("div", {className: "bar", role: "img", ariaLabel: `${ticked} of ${steps.length} steps done`}, el("i", {style: `display:block;width:${100 * ticked / steps.length}%`})) : null,
+          steps.length && !done ? el("span", {textContent: `${ticked} of ${steps.length}`}) : null,
           el("span", {textContent: j.rows ? "$" + totalOf(j) : "Price to come"}))),
       done || !data.inbox ? null : el("div", {className: "moves"}, arrow(-1, "Move up", n === 0), arrow(1, "Move down", n === count - 1))));
   node.dataset.id = j.id;
@@ -167,9 +168,8 @@ async function load() {
     if (data.logo) { const img = document.getElementById("logo"); img.src = data.logo; img.hidden = false; }
     say("Updated " + new Date(data.updated).toLocaleString("en-GB", {day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true}) + (data.inbox ? ". Drag a number or use the arrows to change the order." : ""));
     if (pending) {
-      const now = data.jobs.filter(j => j.status !== "Done").map(j => j.id);
-      if (JSON.stringify(now) === JSON.stringify(pending.order.filter(x => now.includes(x)))) { pending = null; store(null); note(""); }
-      else if (Date.now() - pending.sent > 11 * 3600e3) send();   // the message box forgets after 12 hours
+      if (pending.id && (data.seen || []).includes(pending.id)) { pending = null; store(null); note(""); }   // it arrived
+      else if (!timer && Date.now() - pending.sent > 11 * 3600e3) send();   // never confirmed: the message box forgets after 12 hours
       else note("Your new order is waiting to arrive.");
     }
     draw();
@@ -177,7 +177,7 @@ async function load() {
   } catch { say("Could not load right now. Try again in a little while."); }
 }
 addEventListener("hashchange", () => location.reload());
-setInterval(() => document.hidden || load(), 90000);
+setInterval(() => document.hidden || load(), 180000);
 load();
 </script>
 </body>
