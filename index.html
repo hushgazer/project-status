@@ -158,13 +158,24 @@ function draw() {
   document.getElementById("queue").replaceChildren(...todo.map((j, n) => card(j, n, todo.length)));
   document.getElementById("finished").replaceChildren(...(done.length ? [el("h2", {textContent: "Finished"}), ...done.map(j => card(j, 0, 0))] : []));
 }
+// GitHub's main address allows only 60 looks an hour from one internet connection; the second one has no such limit
+// (it can be 5 minutes behind)
+async function fetchData() {
+  try {
+    const r = await fetch("https://api.github.com/gists/" + id, {cache: "no-store"});
+    if (r.ok) return JSON.parse((await r.json()).files["projects.json"].content);
+  } catch {}
+  const r = await fetch("https://gist.githubusercontent.com/hushgazer/" + id + "/raw/projects.json", {cache: "no-store"});
+  if (!r.ok) throw 0;
+  return r.json();
+}
 async function load() {
   if (dragging) return;
   if (!/^[0-9a-f]{20,40}$/.test(id)) return say("This link is incomplete. Ask for the full link.");
   try {
-    const r = await fetch("https://api.github.com/gists/" + id, {cache: "no-store"});
-    if (!r.ok) throw 0;
-    data = JSON.parse((await r.json()).files["projects.json"].content);
+    const got = await fetchData();
+    if (data && got.updated < data.updated) return;   // the second address can be older than what is on screen
+    data = got;
     if (!data.updated) return say("Nothing published yet.");
     if (data.logo) { const img = document.getElementById("logo"); img.src = data.logo; img.hidden = false; const ic = document.getElementById("icon"); ic.removeAttribute("type"); ic.href = data.logo; }
     say("Updated " + new Date(data.updated).toLocaleString("en-GB", {day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true}) + (data.inbox ? ". Drag a number or use the arrows to change the order." : ""));
