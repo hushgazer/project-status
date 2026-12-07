@@ -4,62 +4,162 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Your projects</title>
+<meta name="theme-color" content="#c40b12">
+<title>Your mod queue</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
-  body{margin:0;background:#0f1115;color:#e9ecf1;font:15px/1.5 "Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
-  main{max-width:640px;margin:0 auto;padding:20px 16px}
-  h1{font-size:22px;margin:0 0 2px}.soft{color:#98a1b2;font-size:13px}
-  .job{background:#181b22;border:1px solid #2a2f3a;border-radius:12px;padding:12px 14px;margin-top:10px}
-  .line{display:flex;gap:12px;justify-content:space-between;align-items:flex-start}
-  .line>div{flex:1;min-width:0}.line p{margin:0;color:#98a1b2;font-size:13px}
-  summary{cursor:pointer;color:#ff4d5e;font-weight:600;margin-top:6px}
-  .done{color:#98a1b2;text-decoration:line-through}
-  details .line{border-top:1px solid #2a2f3a;padding:8px 0}
+  :root{--red:#c40b12;--deep:#6d0308;--gold:#ffc919;--ink:#17120f;--paper:#fffaf0;--soft:#6b5c52;--green:#12803c;
+        --display:"Lilita One","Arial Black",sans-serif}
+  *{box-sizing:border-box}
+  body{margin:0;color:var(--ink);font:500 16px/1.45 Nunito,system-ui,sans-serif;overflow-wrap:anywhere;background-color:var(--red);min-height:100vh;
+    background-image:conic-gradient(from 210deg at 18% 12%,transparent 0 40deg,rgba(255,255,255,.09) 40deg 90deg,transparent 90deg),
+      conic-gradient(from 20deg at 88% 34%,transparent 0 55deg,rgba(0,0,0,.14) 55deg 120deg,transparent 120deg),
+      conic-gradient(from 300deg at 30% 82%,transparent 0 60deg,rgba(255,255,255,.07) 60deg 130deg,transparent 130deg),
+      linear-gradient(170deg,#d30f17,var(--red) 40%,var(--deep));background-attachment:fixed}
+  main{max-width:680px;margin:0 auto;padding:24px 16px 60px}
+  header{display:flex;gap:16px;align-items:center;color:#fff;margin-bottom:20px}
+  header img{width:92px;height:92px;border-radius:24px;border:4px solid var(--ink);box-shadow:0 6px 0 var(--ink);transform:rotate(-5deg);flex:none}
+  h1{font:400 clamp(34px,9vw,54px)/1 var(--display);margin:0;text-shadow:0 4px 0 var(--ink)}
+  #when{font-weight:700;margin-top:8px;font-size:14px}
+  #note{background:var(--ink);color:var(--gold);border-radius:12px;padding:10px 14px;font-weight:700;margin-bottom:16px}
+  #note:empty{display:none}
+  h2{font:400 26px var(--display);color:#fff;margin:30px 0 12px;text-shadow:0 3px 0 var(--ink)}
+  .job{background:var(--paper);border:3px solid var(--ink);border-radius:18px;box-shadow:0 7px 0 var(--ink);padding:14px;margin-bottom:18px;position:relative}
+  .job.first{background:var(--gold);padding:18px}
+  .job.dragging{opacity:.9;transform:rotate(-1.5deg) scale(1.02);box-shadow:0 16px 24px rgba(0,0,0,.45);z-index:5}
+  .top{display:flex;gap:12px;align-items:flex-start}
+  .rank{font:400 30px/1 var(--display);background:var(--red);color:#fff;border:3px solid var(--ink);border-radius:12px;min-width:48px;height:48px;display:grid;place-items:center;flex:none;cursor:grab;touch-action:none;user-select:none}
+  .done .rank{background:var(--green);cursor:default}
+  .name{flex:1;min-width:0}
+  h3{font:400 21px/1.15 var(--display);margin:0 0 6px}.first h3{font-size:27px}
+  .chip{display:inline-block;font-weight:900;font-size:13px;border-radius:999px;padding:2px 10px;background:#eadfce}
+  .chip.now{background:var(--ink);color:var(--gold)} .chip.next{background:var(--red);color:#fff} .chip.ok{background:var(--green);color:#fff}
+  .moves{display:flex;flex-direction:column;gap:6px;flex:none}
+  .moves button{width:40px;height:32px;border:3px solid var(--ink);border-radius:9px;background:#fff;font-weight:900;cursor:pointer;color:var(--ink)}
+  .moves button:disabled{opacity:.25;cursor:default}
+  .moves button:not(:disabled):active{transform:translateY(2px)}
+  .bar{height:14px;border:3px solid var(--ink);border-radius:999px;background:#fff;overflow:hidden;margin:12px 0 4px}
+  .bar i{display:block;height:100%;background:var(--green)}
+  details{border-top:3px dotted rgba(23,18,15,.25);margin-top:10px;padding-top:8px}
+  summary{cursor:pointer;font-weight:900;display:flex;justify-content:space-between;gap:10px;list-style:none}
+  summary::-webkit-details-marker{display:none}
+  summary span::before{content:"▸ "} details[open] summary span::before{content:"▾ "}
+  .tag{font:400 19px var(--display)}
+  .line{display:flex;gap:12px;justify-content:space-between;padding:8px 0;border-top:1px solid rgba(23,18,15,.15)}
+  .line p,.soft{margin:2px 0 0;color:var(--soft);font-size:14px}
+  .first .soft,.first .line p{color:#4a3a05}
+  .tick{display:inline-block;width:22px;height:22px;border:3px solid var(--ink);border-radius:7px;background:#fff;flex:none;text-align:center;line-height:16px;font-weight:900}
+  .line.checked .tick{background:var(--green);color:#fff} .line.checked .what{text-decoration:line-through;opacity:.6}
+  .what{flex:1}
+  button:focus-visible,summary:focus-visible{outline:3px solid #1d6bff;outline-offset:3px}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <main>
-  <h1>Your projects</h1>
-  <div class="soft" id="when">Loading…</div>
-  <div id="jobs"></div>
+  <header><img id="logo" alt="" hidden><div><h1>Your mod queue</h1><div id="when" role="status">Loading…</div></div></header>
+  <div id="note" role="status"></div>
+  <div id="queue"></div>
+  <div id="finished"></div>
 </main>
 <script>
 // The page itself holds no data. It reads the unlisted note named after the # in the private link.
+// Moving a job sends only the new order of job ids to a private message box that the dashboard reads.
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
-const open = new Set();   // sections he opened stay open when the page refreshes itself
+const open = new Set(), id = location.hash.slice(1), KEY = "queue-order-" + id;
+let data = null, dragging = false, timer = 0;
 const say = t => document.getElementById("when").textContent = t;
+const note = t => document.getElementById("note").textContent = t;
+const store = (v) => { try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); } catch {} };
+const stored = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+let pending = stored();   // his order, until the dashboard shows it back
+
+function openJobs() {
+  const list = data.jobs.filter(j => j.status !== "Done");
+  if (!pending) return list;
+  const at = j => { const n = pending.order.indexOf(j.id); return n < 0 ? 999 : n; };
+  return list.slice().sort((a, b) => at(a) - at(b));
+}
+async function send() {
+  try {
+    const r = await fetch("https://ntfy.sh/" + data.inbox, {method: "POST", body: JSON.stringify({order: pending.order})});
+    if (!r.ok) throw 0;
+    pending.sent = Date.now(); store(pending); note("New order sent. It shows up on the other side in about a minute.");
+  } catch { note("Could not send your new order. It will try again."); }
+}
+function reorder(order) {
+  pending = {order, sent: 0}; store(pending); draw(); note("Saving your order…");
+  clearTimeout(timer); timer = setTimeout(send, 2500);   // one message after he stops moving things
+}
+function fold(key, title, right, ...kids) {
+  const d = el("details", {open: open.has(key)}, el("summary", {}, el("span", {textContent: title}), right), ...kids);
+  d.ontoggle = () => d.open ? open.add(key) : open.delete(key);
+  return d;
+}
+function card(j, n, count) {
+  const done = j.status === "Done", steps = j.steps || [], ticked = steps.filter(s => s[1]).length;
+  const total = j.rows && j.rows.reduce((a, r) => a + (+r[2] || 0), 0);
+  const chip = {"Working on it": "now", "Up next": "next", "Done": "ok"}[j.status] || "";
+  const rank = el("div", {className: "rank", textContent: done ? "✓" : n + 1, title: done ? "" : "Drag to move"});
+  const move = step => { const ids = openJobs().map(x => x.id); [ids[n], ids[n + step]] = [ids[n + step], ids[n]]; reorder(ids); };
+  const arrow = (step, label, off) => el("button", {textContent: step < 0 ? "▲" : "▼", ariaLabel: label + " " + j.title, disabled: off, onclick: () => move(step)});
+  const node = el("article", {className: "job" + (done ? " done" : n === 0 ? " first" : "")},
+    el("div", {className: "top"}, rank, el("div", {className: "name"}, el("h3", {textContent: j.title}), el("span", {className: "chip " + chip, textContent: j.status})),
+      done || !data.inbox ? null : el("div", {className: "moves"}, arrow(-1, "Move up", n === 0), arrow(1, "Move down", n === count - 1))),
+    steps.length && !done ? el("div", {className: "bar", role: "img", ariaLabel: `${ticked} of ${steps.length} steps done`}, el("i", {style: `width:${100 * ticked / steps.length}%`})) : null,
+    fold(j.id + ":todo", "To do", el("span", {className: "soft", textContent: steps.length ? `${ticked} of ${steps.length} done` : "Steps to come"}),
+      ...(steps.length ? steps.map(s => el("div", {className: "line" + (s[1] ? " checked" : "")}, el("span", {className: "tick", textContent: s[1] ? "✓" : ""}), el("span", {className: "what", textContent: s[0]})))
+        : [el("p", {className: "soft", textContent: "Steps to come."})])),
+    fold(j.id + ":price", "Price", el("span", {className: j.rows ? "tag" : "soft", textContent: j.rows ? "$" + total : "Price to come"}),
+      ...(j.rows ? [...j.rows.map(r => el("div", {className: "line"}, el("div", {className: "what"}, el("strong", {textContent: r[0]}), el("p", {textContent: r[1]})), el("strong", {textContent: "$" + r[2]}))),
+        ...(j.notes || []).map(t => el("p", {className: "soft", textContent: t}))] : [el("p", {className: "soft", textContent: "Price to come."})])));
+  node.dataset.id = j.id;
+  if (!done && data.inbox) drag(rank, node);
+  return node;
+}
+function drag(handle, node) {
+  handle.onpointerdown = e => {
+    e.preventDefault(); dragging = true; node.classList.add("dragging"); handle.setPointerCapture(e.pointerId);
+    const queue = document.getElementById("queue");
+    handle.onpointermove = m => {
+      const others = [...queue.querySelectorAll(".job")].filter(x => x !== node);
+      const next = others.find(x => m.clientY < x.getBoundingClientRect().top + x.offsetHeight / 2);
+      if (next !== node.nextElementSibling) { queue.insertBefore(node, next || null); handle.setPointerCapture(m.pointerId); }
+      if (m.clientY < 60) scrollBy(0, -12); else if (m.clientY > innerHeight - 60) scrollBy(0, 12);
+    };
+    handle.onpointerup = handle.onpointercancel = () => {
+      handle.onpointermove = null; dragging = false;
+      reorder([...queue.querySelectorAll(".job")].map(x => x.dataset.id));
+    };
+  };
+}
+function draw() {
+  const todo = openJobs(), done = data.jobs.filter(j => j.status === "Done");
+  document.getElementById("queue").replaceChildren(...todo.map((j, n) => card(j, n, todo.length)));
+  document.getElementById("finished").replaceChildren(...(done.length ? [el("h2", {textContent: "Finished"}), ...done.map(j => card(j, 0, 0))] : []));
+}
 async function load() {
-  const id = location.hash.slice(1);
+  if (dragging) return;
   if (!/^[0-9a-f]{20,40}$/.test(id)) return say("This link is incomplete. Ask for the full link.");
   try {
     const r = await fetch("https://api.github.com/gists/" + id, {cache: "no-store"});
     if (!r.ok) throw 0;
-    const data = JSON.parse((await r.json()).files["projects.json"].content);
+    data = JSON.parse((await r.json()).files["projects.json"].content);
     if (!data.updated) return say("Nothing published yet.");
-    say("Last updated " + new Date(data.updated).toLocaleString("en-GB", {day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true}));
-    document.getElementById("jobs").replaceChildren(...data.jobs.map(j => {
-      const total = j.rows && j.rows.reduce((a, r) => a + (+r[2] || 0), 0);
-      const steps = j.steps || [], done = steps.filter(s => s[1]).length;
-      const fold = (key, title, ...kids) => {
-        const d = el("details", {open: open.has(key)}, el("summary", {textContent: title}), ...kids);
-        d.ontoggle = () => d.open ? open.add(key) : open.delete(key);
-        return d;
-      };
-      return el("div", {className: "job"},
-        el("div", {className: "line"}, el("div", {}, el("strong", {textContent: j.title}), el("p", {textContent: j.status})),
-          el("strong", {textContent: j.rows ? "$" + total : "Price to come"})),
-        fold(j.title + ":todo", steps.length ? `To do (${done} of ${steps.length} done)` : "To do",
-          ...(steps.length ? steps.map(s => el("div", {className: "line"}, el("span", {textContent: (s[1] ? "☑ " : "☐ ") + s[0], className: s[1] ? "done" : ""})))
-            : [el("p", {className: "soft", textContent: "Steps to come."})])),
-        j.rows ? fold(j.title + ":price", "Price breakdown",
-          ...j.rows.map(r => el("div", {className: "line"}, el("div", {}, el("strong", {textContent: r[0]}), el("p", {textContent: r[1]})), el("span", {textContent: "$" + r[2]}))),
-          ...(j.notes || []).map(n => el("p", {className: "soft", textContent: n})))
-          : fold(j.title + ":price", "Price breakdown", el("p", {className: "soft", textContent: "Price to come."})));
-    }));
+    if (data.logo) { const img = document.getElementById("logo"); img.src = data.logo; img.hidden = false; }
+    say("Updated " + new Date(data.updated).toLocaleString("en-GB", {day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true}) + (data.inbox ? ". Drag a number or use the arrows to change the order." : ""));
+    if (pending) {
+      const now = data.jobs.filter(j => j.status !== "Done").map(j => j.id);
+      if (JSON.stringify(now) === JSON.stringify(pending.order.filter(x => now.includes(x)))) { pending = null; store(null); note(""); }
+      else if (Date.now() - pending.sent > 11 * 3600e3) send();   // the message box forgets after 12 hours
+      else note("Your new order is waiting to arrive.");
+    }
+    draw();
   } catch { say("Could not load right now. Try again in a little while."); }
 }
-addEventListener("hashchange", load);
-setInterval(() => document.hidden || load(), 120000);
+addEventListener("hashchange", () => location.reload());
+setInterval(() => document.hidden || load(), 90000);
 load();
 </script>
 </body>
