@@ -51,6 +51,7 @@
   .tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 8px}
   .tabs button{font:400 18px var(--display);padding:9px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);cursor:pointer}
   .tabs button[aria-selected=true]{background:var(--red);color:#fff;box-shadow:0 4px 0 var(--ink)}
+  .del{width:100%;margin-top:16px;font:400 18px var(--display);padding:10px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--red);cursor:pointer}
   .total{display:flex;justify-content:space-between;font:400 24px var(--display);border-top:3px solid var(--ink);padding-top:8px;margin-top:4px}
   .line{display:flex;gap:12px;justify-content:space-between;padding:8px 0;border-top:1px solid rgba(23,18,15,.15)}
   .line p,.soft{margin:2px 0 0;color:var(--soft);font-size:14px}
@@ -73,7 +74,25 @@
 // The page itself holds no data. It reads the unlisted note named after the # in the private link.
 // Moving a job sends only the new order of job ids to a private message box that the dashboard reads.
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
-const pop = document.getElementById("pop"), id = location.hash.slice(1), KEY = "queue-order-" + id;
+const pop = document.getElementById("pop"), [id, linkKey] = location.hash.slice(1).split("."), KEY = "queue-order-" + id;
+// delete is only for the owner link (#list.key); this browser remembers the key, so the plain link works here too
+let owner = linkKey || "";
+try { if (linkKey) localStorage.setItem("queue-owner-" + id, linkKey); else owner = localStorage.getItem("queue-owner-" + id) || ""; } catch {}
+const GONE = "queue-gone-" + id;
+let gone = {};   // deleted here, until the dashboard confirms
+try { gone = JSON.parse(localStorage.getItem(GONE)) || {}; } catch {}
+const keepGone = () => { try { localStorage.setItem(GONE, JSON.stringify(gone)); } catch {} };
+async function sendDelete(job) {
+  try {
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(owner + ":" + job));
+    const sig = [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, "0")).join("");
+    const r = await fetch("https://ntfy.sh/" + data.inbox, {method: "POST", body: JSON.stringify({delete: job, sig})});
+    if (!r.ok) throw 0;
+    gone[job] = {id: (await r.json()).id, sent: Date.now()}; keepGone(); note("Deleted. It leaves the dashboard in under a minute.");
+  } catch { note("Could not send the delete. It will try again."); }
+}
+function remove(job) { gone[job] = {sent: 0}; keepGone(); pop.close(); draw(); note("Deleting…"); sendDelete(job); }
+const visible = () => data.jobs.filter(j => !gone[j.id]);
 let data = null, dragging = false, timer = 0, shown = null, tab = "todo";
 const say = t => document.getElementById("when").textContent = t;
 const note = t => document.getElementById("note").textContent = t;
@@ -82,7 +101,7 @@ const stored = () => { try { return JSON.parse(localStorage.getItem(KEY)); } cat
 let pending = stored();   // his order, until the dashboard shows it back
 
 function openJobs() {
-  const list = data.jobs.filter(j => j.status !== "Done");
+  const list = visible().filter(j => j.status !== "Done");
   if (!pending) return list;
   const at = j => { const n = pending.order.indexOf(j.id); return n < 0 ? 999 : n; };
   return list.slice().sort((a, b) => at(a) - at(b));
@@ -118,6 +137,14 @@ function card(j, n, count) {
   if (!done && data.inbox) drag(rank, node);
   return node;
 }
+function deleteButton(job) {
+  let sure = false;
+  const b = el("button", {className: "del", textContent: "Delete this job", onclick: () => {
+    if (sure) return remove(job);
+    sure = true; b.textContent = "Tap again to delete";
+  }});
+  return b;
+}
 function details() {
   const j = data.jobs.find(x => x.id === shown);
   if (!j) return pop.close();
@@ -132,7 +159,8 @@ function details() {
       : [el("p", {className: "soft", textContent: "Price to come."})];
   pop.replaceChildren(el("div", {className: "dhead"}, el("div", {}, el("h3", {textContent: j.title}), chipOf(j)),
       el("button", {className: "close", textContent: "✕", ariaLabel: "Close", onclick: () => pop.close()})),
-    el("div", {className: "tabs", role: "tablist"}, pick("todo", "To do"), pick("price", "Price breakdown")), ...body);
+    el("div", {className: "tabs", role: "tablist"}, pick("todo", "To do"), pick("price", "Price breakdown")), ...body,
+    ...(owner && data.inbox ? [deleteButton(j.id)] : []));
 }
 pop.onclick = e => { if (e.target === pop) { const r = pop.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) pop.close(); } };
 pop.onclose = () => { shown = null; };
@@ -154,7 +182,7 @@ function drag(handle, node) {
   };
 }
 function draw() {
-  const todo = openJobs(), done = data.jobs.filter(j => j.status === "Done");
+  const todo = openJobs(), done = visible().filter(j => j.status === "Done");
   document.getElementById("queue").replaceChildren(...todo.map((j, n) => card(j, n, todo.length)));
   document.getElementById("finished").replaceChildren(...(done.length ? [el("h2", {textContent: "Finished"}), ...done.map(j => card(j, 0, 0))] : []));
 }
@@ -185,6 +213,11 @@ async function load() {
       else if (!timer && Date.now() - pending.sent > 11 * 3600e3) send();   // never confirmed: the message box forgets after 12 hours
       else note("Your new order is waiting to arrive.");
     }
+    for (const [job, g] of Object.entries(gone)) {
+      if (g.id && (data.seen || []).includes(g.id)) delete gone[job];   // the dashboard has it
+      else if (!g.sent || Date.now() - g.sent > 11 * 3600e3) { if (owner) sendDelete(job); }
+    }
+    keepGone();
     draw();
     if (shown) details();
   } catch {
