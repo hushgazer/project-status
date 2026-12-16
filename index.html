@@ -25,6 +25,9 @@
   #when{font-weight:700;margin-top:8px;font-size:14px}
   #note{background:var(--ink);color:var(--gold);border-radius:12px;padding:10px 14px;font-weight:700;margin-bottom:16px}
   #note:empty{display:none}
+  #refresh{width:100%;margin:0 0 18px;padding:13px 16px;border:3px solid var(--ink);border-radius:14px;background:var(--gold);color:var(--ink);box-shadow:0 4px 0 var(--ink);font:400 20px var(--display);cursor:pointer}
+  #refresh:disabled{background:#c9c1b8;color:#514a45;box-shadow:0 2px 0 var(--ink);cursor:wait;opacity:.9}
+  #refresh-status{min-height:1.4em;margin:-10px 0 16px;color:#fff;text-align:center;font-weight:900;text-shadow:0 2px 3px var(--deep)}
   h2{font:400 26px var(--display);color:#fff;margin:30px 0 12px;text-shadow:0 3px 0 var(--ink)}
   .job{background:var(--paper);border:3px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--ink);padding:10px 12px;margin-bottom:12px;position:relative;cursor:pointer}
   .job.first{background:var(--gold)}
@@ -65,6 +68,8 @@
 <body>
 <main>
   <header><img id="logo" alt="" hidden><div><h1>Your mod queue</h1><div id="when" role="status">Loading…</div></div></header>
+  <button id="refresh" type="button" disabled>Update from Discord</button>
+  <div id="refresh-status" role="status" aria-live="polite"></div>
   <div id="note" role="status"></div>
   <div id="queue"></div>
   <div id="finished"></div>
@@ -72,8 +77,28 @@
 <dialog id="pop"></dialog>
 <script>
 // The page itself holds no data. It reads the unlisted note named after the # in the private link.
-// Moving a job sends only the new order of job ids to a private message box that the dashboard reads.
+// The page sends only a refresh signal or the new order of job ids to the private message box.
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
+const refreshButton = document.getElementById("refresh"), refreshStatus = document.getElementById("refresh-status");
+const progress = {requested:"Waking up the dashboard…",reading:"Reading Discord chat…",context:"Catching up on the context…",thinking:"Thinking through the new messages…",updating:"Updating the job list…",syncing:"Syncing the page…"};
+function showRefresh(state) {
+  const active = Object.hasOwn(progress, state);
+  refreshButton.disabled = !data?.inbox || active;
+  refreshButton.textContent = active ? progress[state] : state === "done" ? "All caught up!" : "Update from Discord";
+  refreshStatus.textContent = active ? "" : state === "busy" ? "The dashboard is already busy. Give it a moment and try again." : state === "failed" ? "That update hit a snag. You can try again." : state === "done" ? "Discord has been checked and the list is up to date." : "";
+  if (state === "done") setTimeout(() => { if (data?.refresh?.state === "done") showRefresh(null); }, 4500);
+}
+refreshButton.onclick = async () => {
+  if (!data?.inbox || refreshButton.disabled) return;
+  showRefresh("requested");
+  try {
+    const r = await fetch("https://ntfy.sh/" + data.inbox, {method:"POST", body:JSON.stringify({refresh:true})});
+    if (!r.ok) throw 0;
+    const result = await r.json();
+    data.refresh = {id:result.id, state:"requested"};
+    showRefresh("requested");
+  } catch { showRefresh("failed"); }
+};
 const pop = document.getElementById("pop"), [id, linkKey] = location.hash.slice(1).split("."), KEY = "queue-order-" + id;
 // delete is only for the owner link (#list.key); this browser remembers the key, so the plain link works here too
 let owner = linkKey || "";
@@ -205,6 +230,7 @@ async function load() {
     if (data && got.updated < data.updated) return;   // the second address can be older than what is on screen
     data = got;
     listen();
+    showRefresh(data.refresh?.state);
     if (!data.updated) return say("Nothing published yet.");
     if (data.logo) { const img = document.getElementById("logo"); img.src = data.logo; img.hidden = false; const ic = document.getElementById("icon"); ic.removeAttribute("type"); ic.href = data.logo; }
     say("Updated " + new Date(data.updated).toLocaleString("en-GB", {day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true}) + (data.inbox ? ". Drag a number or use the arrows to change the order." : ""));
@@ -244,3 +270,4 @@ load();
 </script>
 </body>
 </html>
+
