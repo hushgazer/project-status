@@ -80,7 +80,7 @@
 // The page sends only a refresh signal or the new order of job ids to the private message box.
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
 const refreshButton = document.getElementById("refresh"), refreshStatus = document.getElementById("refresh-status");
-const progress = {requested:"Waking up the dashboard…",reading:"Reading Discord chat…",context:"Catching up on the context…",thinking:"Thinking through the new messages…",updating:"Updating the job list…",syncing:"Syncing the page…"};
+const progress = {requested:"Waking up the dashboard…",reading:"Reading Discord chat…",context:"Catching up on the context…",thinking:"Thinking through the new messages…",updating:"Updating the project list…",syncing:"Syncing the page…"};
 function showRefresh(state) {
   const active = Object.hasOwn(progress, state);
   refreshButton.disabled = !data?.inbox || active;
@@ -164,7 +164,7 @@ function card(j, n, count) {
 }
 function deleteButton(job) {
   let sure = false;
-  const b = el("button", {className: "del", textContent: "Delete this job", onclick: () => {
+  const b = el("button", {className: "del", textContent: "Delete this project", onclick: () => {
     if (sure) return remove(job);
     sure = true; b.textContent = "Tap again to delete";
   }});
@@ -270,4 +270,3 @@ load();
 </script>
 </body>
 </html>
-
