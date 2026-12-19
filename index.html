@@ -240,7 +240,7 @@ function drag(handle, node) {
   };
 }
 function draw() {
-  const todo = openJobs(), done = visible().filter(j => j.status === "Done");
+  const todo = openJobs(), done = visible().filter(j => j.status === "Done").sort((a, b) => (b.done_at || "").localeCompare(a.done_at || ""));   // last finished on top
   document.getElementById("queue").replaceChildren(...todo.map((j, n) => card(j, n, todo.length)));
   document.getElementById("finished").replaceChildren(...(done.length ? [el("h2", {textContent: "Finished"}), ...done.map(j => card(j, 0, 0))] : []));
 }
