@@ -79,6 +79,7 @@
 // The page itself holds no data. It reads the unlisted note named after the # in the private link.
 // The page sends only a refresh signal or the new order of job ids to the private message box.
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
+const INBOX_HOST = "https://ntfy.envs.net/";   // ntfy.sh refuses browser posts since Dec 2026
 const refreshButton = document.getElementById("refresh"), refreshStatus = document.getElementById("refresh-status");
 const progress = {requested:"Waking up the dashboard…",reading:"Reading Discord chat…",context:"Catching up on the context…",thinking:"Thinking through the new messages…",updating:"Updating the project list…",syncing:"Syncing the page…"};
 function showRefresh(state) {
@@ -92,7 +93,7 @@ refreshButton.onclick = async () => {
   if (!data?.inbox || refreshButton.disabled) return;
   showRefresh("requested");
   try {
-    const r = await fetch("https://ntfy.sh/" + data.inbox, {method:"POST", body:JSON.stringify({refresh:true})});
+    const r = await fetch(INBOX_HOST + data.inbox, {method:"POST", body:JSON.stringify({refresh:true})});
     if (!r.ok) throw 0;
     const result = await r.json();
     data.refresh = {id:result.id, state:"requested"};
@@ -111,7 +112,7 @@ async function sendDelete(job) {
   try {
     const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(owner + ":" + job));
     const sig = [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, "0")).join("");
-    const r = await fetch("https://ntfy.sh/" + data.inbox, {method: "POST", body: JSON.stringify({delete: job, sig})});
+    const r = await fetch(INBOX_HOST + data.inbox, {method: "POST", body: JSON.stringify({delete: job, sig})});
     if (!r.ok) throw 0;
     gone[job] = {id: (await r.json()).id, sent: Date.now()}; keepGone(); note("Deleted. It leaves the dashboard in under a minute.");
   } catch { note("Could not send the delete. It will try again."); }
@@ -133,7 +134,7 @@ function openJobs() {
 }
 async function send() {
   try {
-    const r = await fetch("https://ntfy.sh/" + data.inbox, {method: "POST", body: JSON.stringify({order: pending.order})});
+    const r = await fetch(INBOX_HOST + data.inbox, {method: "POST", body: JSON.stringify({order: pending.order})});
     if (!r.ok) throw 0;
     pending.id = (await r.json()).id; pending.sent = Date.now(); store(pending); note("New order sent. It shows up on the other side in about a minute.");
   } catch { note("Could not send your new order. It will try again."); }
