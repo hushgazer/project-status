@@ -55,6 +55,9 @@
   .tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 8px}
   .tabs button{font:400 18px var(--display);padding:9px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);cursor:pointer}
   .tabs button[aria-selected=true]{background:var(--red);color:#fff;box-shadow:0 4px 0 var(--ink)}
+  .yes{width:100%;margin-top:16px;min-height:48px;font:400 20px var(--display);padding:10px;border:3px solid var(--ink);border-radius:12px;background:var(--gold);color:var(--ink);box-shadow:0 4px 0 var(--ink);cursor:pointer}
+  .yes:disabled{background:#c9c1b8;box-shadow:0 2px 0 var(--ink);cursor:default}
+  #sure h3{margin:0 0 8px} #sure p{margin:0 0 16px} #sure .row{display:flex;gap:10px} #sure .row button{flex:1;min-height:48px;margin:0}
   .del{width:100%;margin-top:16px;font:400 18px var(--display);padding:10px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--red);cursor:pointer}
   .total{display:flex;justify-content:space-between;font:400 24px var(--display);border-top:3px solid var(--ink);padding-top:8px;margin-top:4px}
   .line{display:flex;gap:12px;justify-content:space-between;padding:8px 0;border-top:1px solid rgba(23,18,15,.15)}
@@ -76,6 +79,7 @@
   <div id="finished"></div>
 </main>
 <dialog id="pop"></dialog>
+<dialog id="sure"></dialog>
 <script>
 // The page itself holds no data. It reads the unlisted note named after the # in the private link.
 // The page sends only a refresh signal or the new order of job ids to the private message box.
@@ -165,6 +169,31 @@ function card(j, n, count) {
   if (!done && data.inbox) drag(rank, node);
   return node;
 }
+// Maybe / Just an idea: he can confirm it, after an "are you sure?" pop-up (user order 2026-12-19)
+const CONF = "queue-confirmed-" + id;
+let confirmed = {};
+try { confirmed = JSON.parse(localStorage.getItem(CONF)) || {}; } catch {}
+function confirmButton(j) {
+  const sent = confirmed[j.id];
+  return el("button", {className: "yes", disabled: !!sent, textContent: sent ? "Confirmed ✓ Sent to Hush" : "Yes, I want this one", onclick: () => askSure(j)});
+}
+function askSure(j) {
+  const d = document.getElementById("sure");
+  const no = el("button", {className: "del", textContent: "Not yet", onclick: () => d.close()});
+  const yes = el("button", {className: "yes", textContent: "Yes, I'm sure", onclick: async () => {
+    yes.disabled = true; yes.textContent = "Sending…";
+    try {
+      const r = await fetch(INBOX_HOST + data.inbox, {method: "POST", body: JSON.stringify({confirm: j.id})});
+      if (!r.ok) throw 0;
+      confirmed[j.id] = Date.now(); try { localStorage.setItem(CONF, JSON.stringify(confirmed)); } catch {}
+      d.close(); details(); note("Confirmed. Hush will plan it for real.");
+    } catch { yes.disabled = false; yes.textContent = "Yes, I'm sure"; note("Could not send. Try again."); }
+  }});
+  d.replaceChildren(el("h3", {textContent: "Are you sure?"}),
+    el("p", {textContent: `"${j.title}" moves from ${j.sure === "maybe" ? "Maybe" : "Just an idea"} to a confirmed project.`}),
+    el("div", {className: "row"}, no, yes));
+  d.showModal();
+}
 function deleteButton(job) {
   let sure = false;
   const b = el("button", {className: "del", textContent: "Delete this project", onclick: () => {
@@ -188,6 +217,7 @@ function details() {
   pop.replaceChildren(el("div", {className: "dhead"}, el("div", {}, el("h3", {textContent: j.title}), chipOf(j), sureOf(j)),
       el("button", {className: "close", textContent: "✕", ariaLabel: "Close", onclick: () => pop.close()})),
     el("div", {className: "tabs", role: "tablist"}, pick("todo", "To do"), pick("price", "Price breakdown")), ...body,
+    ...(data.inbox && j.sure && j.sure !== "sure" && j.status !== "Done" ? [confirmButton(j)] : []),
     ...(owner && data.inbox ? [deleteButton(j.id)] : []));
 }
 pop.onclick = e => { if (e.target === pop) { const r = pop.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) pop.close(); } };
