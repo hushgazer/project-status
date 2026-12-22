@@ -60,6 +60,13 @@
   #sure h3{margin:0 0 8px} #sure p{margin:0 0 16px} #sure .row{display:flex;gap:10px} #sure .row button{flex:1;min-height:48px;margin:0}
   .del{width:100%;margin-top:16px;font:400 18px var(--display);padding:10px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--red);cursor:pointer}
   .total{display:flex;justify-content:space-between;font:400 24px var(--display);border-top:3px solid var(--ink);padding-top:8px;margin-top:4px}
+  .kind{position:relative;margin:2px 0 8px}
+  .kind>button,.kind>span{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:6px 14px;border:3px solid var(--ink);border-radius:14px;font-family:inherit;font-weight:900;font-size:16px;color:var(--ink);background:var(--gold);box-shadow:none}
+  .kind>button{cursor:pointer} .kind>span{background:var(--green);color:#fff}
+  .kind i{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--gold);font:900 14px/1 Georgia,serif}
+  .kind .tip{display:none;position:absolute;z-index:2;left:0;right:0;top:calc(100% + 6px);margin:0;padding:12px 14px;border-radius:12px;background:var(--ink);color:#fff;font-size:15px;line-height:1.4}
+  .kind.open .tip{display:block} @media(hover:hover){.kind>button:hover~.tip{display:block}}
+  .line>strong{white-space:nowrap} .total{gap:12px} .total span:last-child{white-space:nowrap}
   .guess{margin:4px 0 6px;font-weight:900} .wait::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:3px solid var(--ink);border-top-color:var(--gold);border-radius:50%;animation:turn 1s linear infinite} @keyframes turn{to{transform:rotate(1turn)}}
   .line{display:flex;gap:12px;justify-content:space-between;padding:8px 0;border-top:1px solid rgba(23,18,15,.15)}
   .line p,.soft{margin:2px 0 0;color:var(--soft);font-size:14px}
@@ -150,6 +157,19 @@ function reorder(order) {
   clearTimeout(timer); timer = setTimeout(() => { timer = 0; send(); }, 2500);   // one message after he stops moving things
 }
 const totalOf = j => j.rows.reduce((a, r) => a + (+r[2] || 0), 0);
+// An estimate is shown as a range, never one number (user order 2026-12-22): from the estimate to about a third more, in steps of $5.
+const highOf = j => { const t = totalOf(j); return t + Math.max(5, Math.round(t / 15) * 5); };
+const range = (a, b) => `$${a} to $${b}`;
+const priceText = j => j.estimate ? range(totalOf(j), highOf(j)) : "$" + totalOf(j);
+const lineText = (j, n) => j.estimate && n > 0 ? range(n, Math.max(n + 1, Math.round(n * 4 / 3))) : "$" + n;   // the same third more, so the lines match the total to within a few dollars
+function priceKind(j) {
+  if (!j.estimate) return el("div", {className: "kind"}, el("span", {textContent: "✓ Fixed price"}));
+  const tip = el("p", {className: "tip", id: "tip", textContent: "This is only a rough guess to give you an idea of the cost. The fixed price comes later and can be lower or higher."});
+  const b = el("button", {type: "button", onclick: () => b.setAttribute("aria-expanded", box.classList.toggle("open"))}, el("span", {textContent: "Estimate only"}), el("i", {textContent: "i", ariaHidden: "true"}));
+  b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-describedby", "tip");
+  const box = el("div", {className: "kind"}, b, tip);
+  return box;
+}
 const sureOf = j => j.sure && j.sure !== "sure" ? el("span", {className: "chip sure " + j.sure, title: j.sure === "maybe" ? "Liked, not decided yet" : "Only talked about so far", textContent: j.sure === "maybe" ? "Maybe" : "Just an idea"}) : null;
 const chipOf = j => el("span", {className: "chip " + ({"Working on it": "now", "Up next": "next", "Confirmed": "yep", "Done": "ok"}[j.status] || ""), textContent: j.status});
 function card(j, n, count) {
@@ -162,7 +182,7 @@ function card(j, n, count) {
         el("div", {className: "meta"}, chipOf(j), sureOf(j),
           steps.length && !done ? el("div", {className: "bar", role: "img", ariaLabel: `${ticked} of ${steps.length} steps done`}, el("i", {style: `display:block;width:${100 * ticked / steps.length}%`})) : null,
           steps.length && !done ? el("span", {textContent: `${ticked} of ${steps.length}`}) : null,
-          el("span", {textContent: j.rows ? (j.estimate ? "About $" : "$") + totalOf(j) : "Price to come"}))),
+          el("span", {textContent: j.rows ? (j.estimate ? "Estimate " : "") + priceText(j) : "Price to come"}))),
       done || !data.inbox ? null : el("div", {className: "moves"}, arrow(-1, "Move up", n === 0), arrow(1, "Move down", n === count - 1))));
   node.dataset.id = j.id;
   node.onclick = () => { shown = j.id; tab = "todo"; details(); pop.showModal(); };
@@ -244,8 +264,8 @@ function details() {
   const body = tab === "todo"
     ? (steps.length ? steps.map(s => el("div", {className: "line" + (s[1] ? " checked" : "")}, el("span", {className: "tick", textContent: s[1] ? "✓" : ""}), el("span", {className: "what", textContent: s[0]})))
       : [el("p", {className: "soft", textContent: "Steps to come."})])
-    : j.rows ? [...(j.estimate ? [el("p", {className: "guess", textContent: "Estimated price, may change"})] : []), ...j.rows.map(r => el("div", {className: "line"}, el("div", {className: "what"}, el("strong", {textContent: r[0]}), el("p", {textContent: r[1]})), el("strong", {textContent: "$" + r[2]}))),
-        el("div", {className: "total"}, el("span", {textContent: j.estimate ? "Estimated total" : "Total"}), el("span", {textContent: (j.estimate ? "About $" : "$") + totalOf(j)})),
+    : j.rows ? [priceKind(j), ...j.rows.map(r => el("div", {className: "line"}, el("div", {className: "what"}, el("strong", {textContent: r[0]}), el("p", {textContent: r[1]})), el("strong", {textContent: lineText(j, +r[2] || 0)}))),
+        el("div", {className: "total"}, el("span", {textContent: j.estimate ? "Estimate" : "Total"}), el("span", {textContent: priceText(j)})),
         ...(j.notes || []).map(x => el("p", {className: "soft", textContent: x}))]
       : noPrice(j);
   if (j.rows && asked[j.id]) { delete asked[j.id]; keepAsked(); }
