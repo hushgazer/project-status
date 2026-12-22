@@ -41,6 +41,7 @@
   .chip.sure{background:transparent;border:2px dashed #8a7a66;margin-left:6px} .chip.sure.idea{opacity:.8}
   .chip{display:inline-block;font-weight:900;font-size:13px;border-radius:999px;padding:2px 10px;background:#eadfce}
   .chip.now{background:var(--ink);color:var(--gold)} .chip.next{background:var(--red);color:#fff} .chip.ok,.chip.yep{background:var(--green);color:#fff}
+  .chip.cost{border:2px solid var(--ink);padding:1px 10px;font-size:14px;white-space:nowrap;background:var(--green);color:#fff} .chip.cost.guessed{background:var(--gold);color:var(--ink)}
   .moves{display:flex;flex-direction:column;gap:4px;flex:none}
   .moves button{width:36px;height:27px;border:3px solid var(--ink);border-radius:9px;background:#fff;font-weight:900;cursor:pointer;color:var(--ink)}
   .moves button:disabled{opacity:.25;cursor:default}
@@ -182,7 +183,7 @@ function card(j, n, count) {
         el("div", {className: "meta"}, chipOf(j), sureOf(j),
           steps.length && !done ? el("div", {className: "bar", role: "img", ariaLabel: `${ticked} of ${steps.length} steps done`}, el("i", {style: `display:block;width:${100 * ticked / steps.length}%`})) : null,
           steps.length && !done ? el("span", {textContent: `${ticked} of ${steps.length}`}) : null,
-          el("span", {textContent: j.rows ? (j.estimate ? "Estimate " : "") + priceText(j) : "Price to come"}))),
+          j.rows ? el("span", {className: "chip cost" + (j.estimate ? " guessed" : ""), textContent: (j.estimate ? "Estimate " : "Fixed ") + priceText(j)}) : el("span", {textContent: "Price to come"}))),
       done || !data.inbox ? null : el("div", {className: "moves"}, arrow(-1, "Move up", n === 0), arrow(1, "Move down", n === count - 1))));
   node.dataset.id = j.id;
   node.onclick = () => { shown = j.id; tab = "todo"; details(); pop.showModal(); };
