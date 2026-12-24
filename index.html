@@ -37,13 +37,13 @@
   .done .rank{background:var(--green);cursor:default}
   .name{flex:1;min-width:0}
   h3{font:400 19px/1.15 var(--display);margin:0 0 4px}
-  .meta{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;font-size:13px;font-weight:700}
+  .meta{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;font-size:14px;font-weight:700}
   .chip.sure{background:transparent;border:2px dashed #8a7a66;margin-left:6px} .chip.sure.idea{opacity:.8}
-  .chip{display:inline-block;font-weight:900;font-size:13px;border-radius:999px;padding:2px 10px;background:#eadfce}
+  .chip{display:inline-block;font-weight:900;font-size:14px;border-radius:999px;padding:2px 10px;background:#eadfce}
   .chip.now{background:var(--ink);color:var(--gold)} .chip.next{background:var(--red);color:#fff} .chip.ok,.chip.yep{background:var(--green);color:#fff}
   .chip.cost{border:2px solid var(--ink);padding:1px 10px;font-size:14px;white-space:nowrap;background:var(--green);color:#fff} .chip.cost.guessed{background:var(--gold);color:var(--ink)}
-  .moves{display:flex;flex-direction:column;gap:4px;flex:none}
-  .moves button{width:36px;height:27px;border:3px solid var(--ink);border-radius:9px;background:#fff;font-weight:900;cursor:pointer;color:var(--ink)}
+  .moves{display:flex;flex-direction:column;gap:8px;flex:none}
+  .moves button{width:44px;height:44px;border:3px solid var(--ink);border-radius:9px;background:#fff;font-weight:900;cursor:pointer;color:var(--ink)}
   .moves button:disabled{opacity:.25;cursor:default}
   .moves button:not(:disabled):active{transform:translateY(2px)}
   .bar{height:12px;width:90px;border:2px solid var(--ink);border-radius:999px;background:#fff;overflow:hidden}
@@ -52,7 +52,7 @@
   dialog::backdrop{background:rgba(40,0,3,.75)}
   .dhead{display:flex;gap:12px;justify-content:space-between;align-items:flex-start}
   .dhead h3{font-size:25px}
-  .close{width:40px;height:40px;flex:none;border:3px solid var(--ink);border-radius:12px;background:#fff;font-weight:900;cursor:pointer;color:var(--ink)}
+  .close{width:44px;height:44px;flex:none;border:3px solid var(--ink);border-radius:12px;background:#fff;font-weight:900;cursor:pointer;color:var(--ink)}
   .tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 8px}
   .tabs button{font:400 18px var(--display);padding:9px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);cursor:pointer}
   .tabs button[aria-selected=true]{background:var(--red);color:#fff;box-shadow:0 4px 0 var(--ink)}
@@ -100,8 +100,21 @@ function showRefresh(state) {
   const active = Object.hasOwn(progress, state);
   refreshButton.disabled = !data?.inbox || active;
   refreshButton.textContent = active ? progress[state] : state === "done" ? "All caught up!" : "Update from Discord";
-  refreshStatus.textContent = active ? "" : state === "busy" ? "The dashboard is already busy. Give it a moment and try again." : state === "failed" ? "That update hit a snag. You can try again." : state === "done" ? "Discord has been checked and the list is up to date." : "";
-  if (state === "done") setTimeout(() => { if (data?.refresh?.state === "done") showRefresh(null); }, 4500);
+  refreshStatus.textContent = active ? "" : state === "busy" ? "The dashboard is already busy. Give it a moment and try again." : state === "failed" ? "That update hit a snag. You can try again." : state === "done" ? "Discord has been checked and the list is up to date." : state === "silent" ? "No answer yet: Hush's computer may be off. You can try again later." : "";
+  if (state === "done") setTimeout(() => showRefresh(null), 4500);
+}
+// Only the answer to HIS request counts: the page may still hold the answer to an older one (2026-12-24).
+let myRefresh = null, refreshTimer = 0;
+const keepRefresh = () => { try { myRefresh ? localStorage.setItem("queue-refresh-" + id, JSON.stringify(myRefresh)) : localStorage.removeItem("queue-refresh-" + id); } catch {} };
+function followRefresh() {
+  clearTimeout(refreshTimer);
+  if (!myRefresh) return showRefresh(null);
+  const answered = data?.refresh?.id === myRefresh.id ? data.refresh.state : null;
+  const age = Date.now() - myRefresh.at;
+  const over = answered === "done" || answered === "failed" || answered === "busy";
+  const silent = !over && (answered ? age > 30 * 60e3 : age > 3 * 60e3);
+  showRefresh(silent ? "silent" : answered || "requested");
+  if (over || silent) { myRefresh = null; keepRefresh(); } else refreshTimer = setTimeout(load, 30e3);
 }
 refreshButton.onclick = async () => {
   if (!data?.inbox || refreshButton.disabled) return;
@@ -109,9 +122,8 @@ refreshButton.onclick = async () => {
   try {
     const r = await fetch(INBOX_HOST + data.inbox, {method:"POST", body:JSON.stringify({refresh:true})});
     if (!r.ok) throw 0;
-    const result = await r.json();
-    data.refresh = {id:result.id, state:"requested"};
-    showRefresh("requested");
+    myRefresh = {id: (await r.json()).id, at: Date.now()}; keepRefresh();
+    followRefresh();
   } catch { showRefresh("failed"); }
 };
 const pop = document.getElementById("pop"), [id, linkKey] = location.hash.slice(1).split("."), KEY = "queue-order-" + id;
@@ -119,6 +131,7 @@ const pop = document.getElementById("pop"), [id, linkKey] = location.hash.slice(
 let owner = linkKey || "";
 try { if (linkKey) localStorage.setItem("queue-owner-" + id, linkKey); else owner = localStorage.getItem("queue-owner-" + id) || ""; } catch {}
 const GONE = "queue-gone-" + id;
+try { myRefresh = JSON.parse(localStorage.getItem("queue-refresh-" + id)); } catch {}
 let gone = {};   // deleted here, until the dashboard confirms
 try { gone = JSON.parse(localStorage.getItem(GONE)) || {}; } catch {}
 const keepGone = () => { try { localStorage.setItem(GONE, JSON.stringify(gone)); } catch {} };
@@ -195,25 +208,30 @@ function card(j, n, count) {
 const CONF = "queue-confirmed-" + id;
 let confirmed = {};
 try { confirmed = JSON.parse(localStorage.getItem(CONF)) || {}; } catch {}
+const keepConfirmed = () => { try { localStorage.setItem(CONF, JSON.stringify(confirmed)); } catch {} };
+async function sendConfirm(job) {
+  const r = await fetch(INBOX_HOST + data.inbox, {method: "POST", body: JSON.stringify({confirm: job})});
+  if (!r.ok) throw 0;
+  confirmed[job] = {id: (await r.json()).id, sent: Date.now()}; keepConfirmed();
+}
 function confirmButton(j) {
-  const sent = j.confirmed || (confirmed[j.id] && Date.now() - confirmed[j.id] < 5 * 60e3);   // the dashboard's answer is the truth
+  const sent = j.confirmed || !!confirmed[j.id];   // the dashboard's answer is the truth
   return el("button", {className: "yes", disabled: !!sent, textContent: j.confirmed ? "Confirmed ✓" : sent ? "Sent to Hush…" : "Confirm this project", onclick: () => askSure(j)});
 }
 function askSure(j) {
   const d = document.getElementById("sure");
   const no = el("button", {className: "del", textContent: "Not yet", onclick: () => d.close()});
+  const problem = el("p", {role: "alert"});
   const yes = el("button", {className: "yes", textContent: "Yes, I'm sure", onclick: async () => {
     yes.disabled = true; yes.textContent = "Sending…";
     try {
-      const r = await fetch(INBOX_HOST + data.inbox, {method: "POST", body: JSON.stringify({confirm: j.id})});
-      if (!r.ok) throw 0;
-      confirmed[j.id] = Date.now(); try { localStorage.setItem(CONF, JSON.stringify(confirmed)); } catch {}
-      d.close(); details(); note("Confirmed. Hush will plan it for real.");
-    } catch { yes.disabled = false; yes.textContent = "Yes, I'm sure"; note("Could not send. Try again."); }
+      await sendConfirm(j.id);
+      d.close(); details(); note("Sent. It shows Confirmed once Hush has it.");
+    } catch { yes.disabled = false; yes.textContent = "Yes, I'm sure"; problem.textContent = "Could not send. Check your internet and try again."; }
   }});
   d.replaceChildren(el("h3", {textContent: "Are you sure?"}),
     el("p", {textContent: `You want "${j.title}". Hush will plan it for real.`}),
-    el("div", {className: "row"}, no, yes));
+    problem, el("div", {className: "row"}, no, yes));
   d.showModal();
 }
 // No price yet on a project that is really happening: opening Price breakdown asks for an estimate, once (2026-12-22)
@@ -282,6 +300,8 @@ function drag(handle, node) {
   handle.onpointerdown = e => {
     e.preventDefault(); dragging = true; node.classList.add("dragging"); handle.setPointerCapture(e.pointerId);
     const queue = document.getElementById("queue");
+    const orderNow = () => [...queue.querySelectorAll(".job")].map(x => x.dataset.id);
+    const before = orderNow().join();
     handle.onpointermove = m => {
       const others = [...queue.querySelectorAll(".job")].filter(x => x !== node);
       const next = others.find(x => m.clientY < x.getBoundingClientRect().top + x.offsetHeight / 2);
@@ -291,7 +311,7 @@ function drag(handle, node) {
     handle.onpointerup = handle.onpointercancel = () => {
       node.classList.remove("dragging");
       handle.onpointermove = null; dragging = false;
-      reorder([...queue.querySelectorAll(".job")].map(x => x.dataset.id));
+      if (orderNow().join() !== before) reorder(orderNow());
     };
   };
 }
@@ -319,7 +339,7 @@ async function load() {
     if (data && got.updated < data.updated) return;   // the second address can be older than what is on screen
     data = got;
     listen();
-    showRefresh(data.refresh?.state);
+    followRefresh();
     if (!data.updated) return say("Nothing published yet.");
     if (data.logo) { const img = document.getElementById("logo"); img.src = data.logo; img.hidden = false; const ic = document.getElementById("icon"); ic.removeAttribute("type"); ic.href = data.logo; }
     say("Updated " + new Date(data.updated).toLocaleString("en-GB", {day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true}) + (data.inbox ? ". Drag a number or use the arrows to change the order." : ""));
@@ -333,6 +353,12 @@ async function load() {
       else if (!g.sent || Date.now() - g.sent > 11 * 3600e3) { if (owner) sendDelete(job); }
     }
     keepGone();
+    for (const [job, c] of Object.entries(confirmed)) {
+      const j = data.jobs.find(x => x.id === job), seen = c.id && (data.seen || []).includes(c.id);
+      if (!j || j.confirmed || j.status === "Done" || seen) delete confirmed[job];
+      else if (Date.now() - (c.sent || c) > 11 * 3600e3) sendConfirm(job).catch(() => {});   // the message box forgets after 12 hours
+    }
+    keepConfirmed();
     draw();
     if (shown) details();
   } catch {
